@@ -1,0 +1,30 @@
+name: Assemble APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download parts, assemble, verify, upload, delete parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p parts
+          for i in $(seq -w 0 17); do
+            gh release download v1 --repo "$GITHUB_REPOSITORY" --pattern "LEGEND-FIGHT-ARENA-Producer.apk.part-$i" --dir parts
+          done
+          ls -l parts
+          test "$(ls parts | wc -l)" -eq 18
+          cat parts/LEGEND-FIGHT-ARENA-Producer.apk.part-* > LEGEND-FIGHT-ARENA-Producer.apk
+          ls -l LEGEND-FIGHT-ARENA-Producer.apk
+          test "$(stat -c%s LEGEND-FIGHT-ARENA-Producer.apk)" -eq 1149068913
+          echo "4846db4410aaa36f0028b863bb64ed2223daa1cf2ba298675776b238ded92145  LEGEND-FIGHT-ARENA-Producer.apk" | sha256sum -c -
+          gh release upload v1 LEGEND-FIGHT-ARENA-Producer.apk --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view v1 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size)"'
+          for i in $(seq -w 0 17); do
+            gh release delete-asset v1 "LEGEND-FIGHT-ARENA-Producer.apk.part-$i" --repo "$GITHUB_REPOSITORY" --yes
+          done
+          gh release view v1 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size)"'
